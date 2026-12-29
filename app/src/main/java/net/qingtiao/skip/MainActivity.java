@@ -11,31 +11,14 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import static android.view.ViewGroup.LayoutParams.*;
 
-public final class MainActivity extends Ui {
-    private boolean previous;
-    private final Handler ui=new Handler(Looper.getMainLooper());
-    private final Runnable sync=new Runnable(){
-        public void run(){
-            if(previous!=SkipService.connected) render();
-            ui.postDelayed(this,1000);
-        }
-    };
+public final class MainActivity extends StatusUi {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Prefs.seed(this);
         scrolling();
     }
-    @Override protected void onResume() {
-        super.onResume();
-        render();ui.postDelayed(sync,500);
-    }
-    @Override protected void onPause() {
-        ui.removeCallbacks(sync);
-        super.onPause();
-    }
-    private void render(){
+    @Override void render(){
         int offset=scroll.getScrollY();
-        previous=SkipService.connected;
         page.removeAllViews();
         LinearLayout head=row();pad(head,1,13,0,12);
         head.addView(image(R.drawable.icon,0),lp(dp(35),dp(35)));gap(head,10);
@@ -57,6 +40,9 @@ public final class MainActivity extends Ui {
         TextView badge=text(Prefs.extras(prefs).size()+" / "+Prefs.EXTRA_KEYS.length+" 已开",12,GREEN,true);
         badge.setBackground(round(MINT,12));pad(badge,8,4,8,4);extras.addView(badge);gap(extras,2);
         link(extras,v->go(MoreActivity.class));add(settings,extras,0);
+        line(settings,68);
+        LinearLayout background=entry(R.drawable.power,0xfffdf0d9,0xff97601a,"后台运行","重启恢复、自启动和电池管理");
+        link(background,v->go(BackgroundActivity.class));add(settings,background,0);
         add(page,settings,12);
         LinearLayout titleBar=row();
         titleBar.addView(section("跳过规则"),stretch());
@@ -146,7 +132,10 @@ public final class MainActivity extends Ui {
     private View hero(int count) {
         boolean paused=prefs.getBoolean(Prefs.PAUSED,false);
         boolean none=!paused && !Prefs.enabled(prefs);
-        boolean ready=previous && !paused && !none && count>0;
+        boolean online=state==ServiceState.CONNECTED;
+        boolean off=state==ServiceState.OFF;
+        boolean waiting=state==ServiceState.WAITING;
+        boolean ready=online && !paused && !none && count>0;
         FrameLayout card=new FrameLayout(this);
         GradientDrawable panel=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xff103e35,0xff145342,0xff14513e});
@@ -158,16 +147,17 @@ public final class MainActivity extends Ui {
         LinearLayout flag=row(); View dot=new View(this);
         dot.setBackground(round(ready?LIME:0xffffda8c,10));flag.addView(dot,lp(dp(8),dp(8)));gap(flag,7);
         flag.addView(text("无障碍服务",13,0xffd5ede0,false));add(info,flag,0);
-        String title=!previous?"等待开启":paused?"已暂停":none?"规则已关闭":count==0?"待选应用":"正在运行";
+        String title=off?"等待开启":waiting?"等待连接":!online?"待检查":paused?"已暂停":none?"规则已关闭":count==0?"待选应用":"正在运行";
         add(info,text(title,28,WHITE,true),7);
-        String hint=!previous?"开启后可在后台自动跳过":paused?"当前不会自动点击":none?"请在下方开启需要的规则":count==0?"选择要自动跳过广告的应用":"正在后台识别广告按钮";
+        String hint=off?"开启后可在后台自动跳过":waiting?"已授权，等待系统连接":!online?"请检查系统无障碍开关":paused?"当前不会自动点击":none?"请在下方开启需要的规则":count==0?"选择要自动跳过广告的应用":"正在后台识别广告按钮";
         add(info,text(hint,13,0xffcee7dc,false),5);
-        String label=!previous?"开启无障碍服务":paused?"恢复运行":none?"查看规则":count==0?"选择应用":"暂停运行";
+        String label=off?"开启无障碍服务":!online?"检查后台运行":paused?"恢复运行":none?"查看规则":count==0?"选择应用":"暂停运行";
         LinearLayout action=row();pad(action,15,8,14,8);action.setMinimumHeight(dp(44));
         action.addView(text(label,14,DEEP,true),new LinearLayout.LayoutParams(0,WRAP_CONTENT,1));gap(action,5);
         action.addView(image(R.drawable.arrow,DEEP),lp(dp(18),dp(18)));
         touch(action,LIME,30,v->{
-            if(!previous) access();
+            if(off) access();
+            else if(!online) go(BackgroundActivity.class);
             else if(paused || ready){prefs.edit().putBoolean(Prefs.PAUSED,!paused).apply();render();}
             else if(none) scroll.smoothScrollTo(0,page.getChildAt(3).getTop());
             else go(AppsActivity.class);

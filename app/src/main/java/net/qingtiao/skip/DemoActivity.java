@@ -51,13 +51,17 @@ public final class DemoActivity extends Ui {
         line(offers,68);sample(offers,Rules.Kind.INSTALL,Prefs.INSTALL,R.drawable.install);
         line(offers,68);sample(offers,Rules.Kind.INTERACTIVE,Prefs.INTERACTIVE,R.drawable.interactive);
         add(page,offers,10);
-        if(!SkipService.connected) add(page,button("开启无障碍服务",DEEP,WHITE,v->access()),17);
+        if(!SkipService.connected) add(page,button("检查无障碍服务",DEEP,WHITE,v->checkService()),17);
+    }
+    private void checkService(){
+        if(serviceState()==ServiceState.OFF) access();
+        else go(BackgroundActivity.class);
     }
     private void sample(LinearLayout cases,Rules.Kind k,String pref,int icon){
         LinearLayout r=entry(icon,MINT,GREEN,Prefs.label(k),null);
         r.addView(text("开始",14,GREEN,true));gap(r,2);
         link(r,v->{
-            if(!SkipService.connected){access();return;}
+            if(!SkipService.connected){checkService();return;}
             if(prefs.getBoolean(Prefs.PAUSED,false)){toast("请先在首页恢复运行");return;}
             if(k==Rules.Kind.REWARD){
                 if(Prefs.rewardMode(prefs)==Rules.RewardMode.OFF){

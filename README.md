@@ -2,13 +2,21 @@
 
 轻跳通过 Android 无障碍服务，在你选定的应用中识别并点击已有的广告「跳过」或「关闭」按钮。识别在设备上完成，无需 Root 或联网。支持 Android 8.0（API 26）及以上。
 
-**[下载 1.2.0 APK](https://github.com/wslzx22/QingTiao/releases/download/v1.2.0/QingTiao-1.2.0.apk)** · [发布说明和校验值](https://github.com/wslzx22/QingTiao/releases/tag/v1.2.0) · [使用指南](docs/guide.md) · [MIT 许可](LICENSE)
+**[下载 1.3.0 APK](https://github.com/wslzx22/QingTiao/releases/download/v1.3.0/QingTiao-1.3.0.apk)** · [发布说明和校验值](https://github.com/wslzx22/QingTiao/releases/tag/v1.3.0) · [使用指南](docs/guide.md) · [MIT 许可](LICENSE)
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="30%" alt="首页，可暂停运行和选择应用">
-  <img src="docs/screenshots/categories.png" width="30%" alt="更多广告类型，可分别开关七类规则">
-  <img src="docs/screenshots/rewards.png" width="30%" alt="激励视频默认为不处理">
+  <img src="docs/screenshots/picker.png" width="30%" alt="生效应用，支持全部勾选和取消全选">
+  <img src="docs/screenshots/background.png" width="30%" alt="后台运行，可查看无障碍连接状态和电池管理设置">
 </p>
+
+## 1.3.0 更新
+
+- **全部勾选**。在「生效应用」中批量勾选或取消全选，操作后可立即撤销。搜索时只改变匹配项。之后新安装的应用需手动勾选。
+- **重启恢复**。系统保留授权并重新连接服务后，首次解锁即可恢复原有选择和规则。已暂停的服务仍会暂停。首页会区分「等待开启」和「等待连接」。
+- **后台运行**。如果清理后台后经常断开，请在这里检查自启动和电池管理。系统强行停止应用后可能需重新打开轻跳。无障碍开关被关闭后，需手动开启。
+
+已安装本项目 1.2.0 的用户可直接覆盖升级，无需卸载。
 
 ## 第一次使用
 
@@ -21,8 +29,8 @@
 ## 能做什么
 
 - 识别部分开屏、倒计时、摇一摇、弹窗、视频和插屏广告的可用退出控件。
-- 1.2.0 新增七类独立开关，分别处理横幅、信息流、悬浮广告、优惠券与红包、会员推广、应用下载推广、滑动与互动广告。
-- 激励视频可选「不处理」「获奖后关闭」或「尽早退出」。轻跳不代领或验证奖励。
+- [七类独立开关](docs/screenshots/categories.png)分别处理横幅、信息流、悬浮广告、优惠券与红包、会员推广、应用下载推广、滑动与互动广告。
+- [激励视频](docs/screenshots/rewards.png)可选「不处理」「获奖后关闭」或「尽早退出」。轻跳不代领或验证奖励。
 - 识别依赖界面提供的控件。纯图片、锁定的按钮和没有可用退出控件的页面可能无法处理。轻跳不会拦截网络请求、修改目标应用或模拟摇动手机。
 
 ## 隐私与使用范围
@@ -42,7 +50,7 @@
 
 构建脚本生成 `build/QingTiao/QingTiao.apk`，并检查签名和对齐。首次运行会在 `%LOCALAPPDATA%\QingTiao\signing` 创建本机密钥和密码文件，可用 `-SigningDir` 指定其他私有目录。请在仓库外妥善备份这两个文件。自行签名的 APK 无法直接覆盖安装签名不同的发布版。
 
-1.2.0 通过了 405 项 Java 规则检查。[模拟器记录](tests/device-results.txt)涵盖 99 项跨应用测试，使用本地模拟广告。参见[复测方法](tests/README.md)。这些结果不代表所有真机或商业应用的表现。
+1.3.0 通过了 405 项 Java 规则检查。Android 12L 模拟器首次运行默认场景时有一次开屏漏点，完整复测时 52 项全部通过。详见[升级、重启与批量勾选测试记录](tests/verification-1.3.0.md)和[复测方法](tests/README.md)。模拟器结果不代表所有真机或商业应用的表现。
 
 ## 许可与来源
 

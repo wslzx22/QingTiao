@@ -132,8 +132,24 @@ abstract class Ui extends Activity {
             toast("请从系统设置中手动打开");
         }
     }
+    enum ServiceState { OFF, WAITING, CONNECTED, UNKNOWN }
+    ServiceState serviceState() {
+        if(SkipService.connected) return ServiceState.CONNECTED;
+        // A saved system grant and a live service connection are distinct.
+        ComponentName self=new ComponentName(this,SkipService.class);
+        try {
+            String enabled=Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if(enabled!=null) for(String name:enabled.split(":")){
+                if(self.equals(ComponentName.unflattenFromString(name))) return ServiceState.WAITING;
+            }
+            return ServiceState.OFF;
+        } catch(SecurityException unavailable) {
+            return ServiceState.UNKNOWN;
+        }
+    }
     void access() {
-        if(SkipService.connected) {settings(Settings.ACTION_ACCESSIBILITY_SETTINGS,null);return;}
+        if(serviceState()!=ServiceState.OFF) {settings(Settings.ACTION_ACCESSIBILITY_SETTINGS,null);return;}
         new AlertDialog.Builder(this)
             .setTitle("开启轻跳无障碍服务")
             .setMessage("系统会授予读取界面和执行操作的权限。轻跳只在生效应用与自测页中识别控件，点击符合规则的跳过或关闭按钮。自动判断有误点风险。\n\n不联网、不截图。本机只记录点击时间、应用和规则，可随时清除。\n\n在系统的「已安装的应用」或「已下载的服务」中找到「轻跳」，打开服务并确认。")

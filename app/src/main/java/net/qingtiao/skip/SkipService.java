@@ -2,7 +2,10 @@ package net.qingtiao.skip;
 
 import android.accessibilityservice.*;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.*;
@@ -26,6 +29,16 @@ public final class SkipService extends AccessibilityService
     private HandlerThread worker;
     private Handler handler;
     private final Handler main = new Handler(Looper.getMainLooper());
+    // Only retry configuration of an existing system binding. Never start or
+    // enable the accessibility service ourselves.
+    private boolean bound, waitingForUnlock;
+    private int retryCount;
+    private final Runnable retrySetup = this::initialise;
+    private final BroadcastReceiver unlockReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) initialise();
+        }
+    };
     private volatile int epoch;
     private volatile Set<String> apps = Collections.emptySet();
     private String current = "";
@@ -47,21 +60,62 @@ public final class SkipService extends AccessibilityService
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
-        prefs = Prefs.get(this);
-        power = getSystemService(PowerManager.class);
-        lock = getSystemService(KeyguardManager.class);
-        if (worker == null) {
-            worker = new HandlerThread("AdControls");
-            worker.start();
-            handler = new Handler(worker.getLooper());
-        }
-        prefs.registerOnSharedPreferenceChangeListener(this);
-        configure();
-        connected = true;
+        bound = true;
+        refreshConfiguration();
     }
 
-    private void configure() {
+    private void refreshConfiguration() {
+        connected = false;
         resetSession();
+        retryCount = 0;
+        initialise();
+    }
+
+    private void stopWaitingForUnlock() {
+        if (waitingForUnlock) {
+            unregisterReceiver(unlockReceiver);
+            waitingForUnlock = false;
+        }
+    }
+
+    private void initialise() {
+        main.removeCallbacks(retrySetup);
+        if (!bound) return;
+        UserManager users = getSystemService(UserManager.class);
+        // Keep settings, app names and history in credential-encrypted storage.
+        // Before the first unlock, do not start the worker or read any windows.
+        if (!users.isUserUnlocked()) {
+            if (!waitingForUnlock) {
+                registerReceiver(unlockReceiver, new IntentFilter(Intent.ACTION_USER_UNLOCKED));
+                waitingForUnlock = true;
+            }
+            // Unlock may have happened between the check and registration.
+            if (!users.isUserUnlocked()) return;
+        }
+        stopWaitingForUnlock();
+        try {
+            if (worker == null) {
+                prefs = Prefs.get(this);
+                power = getSystemService(PowerManager.class);
+                lock = getSystemService(KeyguardManager.class);
+                worker = new HandlerThread("AdControls");
+                worker.start();
+                handler = new Handler(worker.getLooper());
+                prefs.registerOnSharedPreferenceChangeListener(this);
+            }
+            AccessibilityServiceInfo info = getServiceInfo();
+            if (info != null) {
+                configure(info);
+                connected = true;
+                return;
+            }
+        } catch (IllegalStateException | SecurityException unavailable) {
+            // Storage or the service connection may be changing during startup.
+        }
+        if (retryCount < 5) main.postDelayed(retrySetup, 250L << retryCount++);
+    }
+
+    private void configure(AccessibilityServiceInfo info) {
         Set<String> list = Prefs.selected(prefs);
         list.removeIf(p -> !Prefs.allowedPackage(p));
         apps = Collections.unmodifiableSet(list);
@@ -70,15 +124,13 @@ public final class SkipService extends AccessibilityService
         // An empty Android package filter means "all". Always keep our own
         // package in the filter, but scan it exclusively inside DemoActivity.
         filter.add(getPackageName());
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info != null) {
-            info.packageNames = filter.toArray(new String[0]);
-            setServiceInfo(info);
-        }
+        info.packageNames = filter.toArray(new String[0]);
+        setServiceInfo(info);
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-        if (!Prefs.RECORDS.equals(key) && !Prefs.TOTAL.equals(key) && handler != null) configure();
+        if (bound && !Prefs.RECORDS.equals(key) && !Prefs.TOTAL.equals(key) && handler != null)
+            refreshConfiguration();
     }
 
     private void resetSession() {
@@ -91,7 +143,7 @@ public final class SkipService extends AccessibilityService
         if (handler != null) handler.removeCallbacksAndMessages(null);
     }
     private boolean eligible(String pkg) {
-        return Prefs.enabled(prefs) && (pkg.equals(getPackageName()) ? DemoActivity.active : apps.contains(pkg))
+        return connected && Prefs.enabled(prefs) && (pkg.equals(getPackageName()) ? DemoActivity.active : apps.contains(pkg))
                 && power.isInteractive() && !lock.isKeyguardLocked();
     }
 
@@ -372,7 +424,10 @@ public final class SkipService extends AccessibilityService
 
     @Override public void onInterrupt() { resetSession(); }
     private void disconnect() {
+        bound = false;
         connected = false;
+        main.removeCallbacksAndMessages(null);
+        stopWaitingForUnlock();
         resetSession();
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
         if (worker != null) worker.quitSafely();
