@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">轻跳</string>
+    <string name="summary">自动点击所选应用中可识别的广告跳过和关闭按钮</string>
+    <string name="service_description">开启后，轻跳可读取界面控件并执行点击。仅在你选择的应用和自测页识别广告，在本机匹配跳过或关闭按钮。选择激励视频的「尽早退出」后可能自动放弃奖励。不会联网、截图或保存屏幕文字。可在轻跳首页暂停，或在这里关闭服务。</string>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F4F6F5</item>
+        <item name="android:colorAccent">#13785C</item>
+        <item name="android:statusBarColor">#F4F6F5</item>
+        <item name="android:navigationBarColor">#F4F6F5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

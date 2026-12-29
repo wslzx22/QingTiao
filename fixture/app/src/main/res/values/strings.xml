@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">轻跳 QA</string>
+    <item type="id" name="tt_splash_skip_btn" />
+    <item type="id" name="ad_download" />
+</resources>
